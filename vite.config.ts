@@ -7,12 +7,18 @@ export default defineConfig(({ mode }) => {
     return {
       server: {
         port: 3000,
-        host: '0.0.0.0',
+        host: "0.0.0.0",
+        allowedHosts: [
+          ".ngrok.io", // Allow Ngrok for local development
+          "localhost",
+          "127.0.0.1",
+          "e6ef582adb31.ngrok-free.app",
+        ],
       },
       plugins: [react()],
       define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
+        'process.env.API_KEY': JSON.stringify(env.API_KEY),
+        'process.env.GEMINI_API_KEY': JSON.stringify(env.API_KEY)
       },
       resolve: {
         alias: {

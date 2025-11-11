@@ -20,6 +20,7 @@ interface DataSourceInputProps {
   setSheetData: (data: string, title: string) => void;
   sheetTitle: string | null;
   isWebhookActive: boolean; // New prop for webhook active status
+  theme: "light" | "dark"; // Add theme prop
 }
 
 const extractSheetIdFromUrl = (url: string): string | null => {
@@ -72,7 +73,7 @@ const GoogleAuth: React.FC<{
 };
 
 
-const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheetData, sheetTitle, isWebhookActive }) => {
+const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheetData, sheetTitle, isWebhookActive, theme }) => {
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessingFiles, setIsProcessingFiles] = useState(false);
@@ -362,24 +363,23 @@ const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheet
   
   return (
     <>
-      <div className="bg-gray-800 p-6 rounded-2xl shadow-lg flex flex-col space-y-6">
+      <div className={`p-6 rounded-2xl shadow-lg flex flex-col space-y-6 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
         {/* === FILE UPLOAD SECTION === */}
         <div className="flex flex-col flex-grow min-h-[15rem]">
-          <h2 className="text-xl font-bold mb-4 text-cyan-400 flex items-center">
+          <h2 className={`text-sm font-bold mb-4 flex items-center ${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Téléverser des fichiers
           </h2>
           <div className="flex-grow flex flex-col">
-            <div onDragEnter={isWebhookActive ? undefined : handleDragEnter} onDragLeave={isWebhookActive ? undefined : handleDragLeave} onDragOver={isWebhookActive ? undefined : handleDragOver} onDrop={isWebhookActive ? undefined : handleDrop} className={`w-full h-full border-2 border-dashed ${isDragging && !isWebhookActive ? 'border-cyan-400 bg-gray-700/50' : 'border-gray-600'} rounded-lg flex flex-col items-center justify-center text-center p-4 transition-colors duration-300 ${isWebhookActive ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`} onClick={() => !isWebhookActive && document.getElementById('file-upload')?.click()}>
-              <input id="file-upload" type="file" className="hidden" onChange={handleFileChange} accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.webp" multiple disabled={isWebhookActive} />
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-gray-500 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
-              {isWebhookActive ? (
-                <p className="text-gray-400 font-semibold">Téléversement de fichiers désactivé (Webhook actif)</p>
-              ) : (
-                <>
-                  <p className="text-gray-400 font-semibold"><span className="text-cyan-400">Téléversez des fichiers</span> ou glissez-déposez</p>
-                  <p className="text-xs text-gray-500 mt-1">CSV, Excel, PDF, Word, Images, etc.</p>
-                </>
+            <div onDragEnter={handleDragEnter} onDragLeave={handleDragLeave} onDragOver={handleDragOver} onDrop={handleDrop} className={`w-full h-full border-2 border-dashed ${isDragging ? (theme === "dark" ? "border-cyan-400 bg-gray-700/50" : "border-blue-400 bg-gray-100") : (theme === "dark" ? "border-gray-600" : "border-gray-300")} rounded-lg flex flex-col items-center justify-center text-center p-4 transition-colors duration-300 cursor-pointer`} onClick={() => document.getElementById("file-upload")?.click()}>
+              <input id="file-upload" type="file" className="hidden" onChange={handleFileChange} accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.webp" multiple />
+              <svg xmlns="http://www.w3.org/2000/svg" className={`h-10 w-10 mb-3 ${theme === "dark" ? "text-gray-500" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+              <p className={`font-semibold ${theme === "dark" ? "text-gray-400" : "text-gray-700"}`}><span className={`${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}>Téléversez des fichiers</span> ou glissez-déposez</p>
+              <p className={`text-[10px] mt-1 ${theme === "dark" ? "text-gray-500" : "text-gray-500"}`}>CSV, Excel, PDF, Word, Images, etc.</p>
+              {isWebhookActive && (
+                <p className={`text-[10px] mt-2 px-3 py-1 rounded-full ${theme === "dark" ? "bg-blue-900/30 text-blue-400" : "bg-blue-100 text-blue-600"}`}>
+                  💡 Les fichiers seront envoyés comme contexte au webhook
+                </p>
               )}
             </div>
           </div>
@@ -388,37 +388,37 @@ const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheet
         {/* Processing/Error messages for file upload */}
         {(isProcessingFiles || fileError) && (
           <div className="text-center w-full mt-4">
-            {isProcessingFiles && !isOcrProcessing && <div className="text-cyan-400 flex items-center justify-center"><svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Traitement...</div>}
-            {isOcrProcessing && <div className="text-cyan-400 flex items-center justify-center"><svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Lecture d'image (OCR)...</div>}
-            {fileError && <div className="mt-4 text-red-400 text-sm bg-red-900/50 p-3 rounded-md"><p className="font-bold">Erreur</p><p>{fileError}</p></div>}
+            {isProcessingFiles && !isOcrProcessing && <div className={`flex items-center justify-center ${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}><svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Traitement...</div>}
+            {isOcrProcessing && <div className={`flex items-center justify-center ${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}><svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Lecture d\'image (OCR)...</div>}
+            {fileError && <div className="mt-4 text-red-400 text-xs bg-red-900/50 p-3 rounded-md"><p className="font-bold">Erreur</p><p>{fileError}</p></div>}
           </div>
         )}
 
         {/* === LOCAL FILES CONTEXT SECTION === */}
         {files.length > 0 && (
           <div className="flex flex-col mt-6">
-            <h2 className="text-xl font-bold mb-4 text-cyan-400 flex items-center">
+            <h2 className={`text-sm font-bold mb-4 flex items-center ${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}>
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
               Contexte: Fichiers locaux ({files.length})
             </h2>
             <div className="space-y-2 overflow-y-auto max-h-48 pr-2">
               {files.map(file => (
-                <div key={file.name + '-' + file.size} className="flex items-center justify-between bg-gray-700/50 p-2 rounded-md text-sm">
-                  <span className="truncate text-gray-300 pr-2">{file.name}</span>
-                  <span className="flex-shrink-0 ml-2 text-gray-500">{Math.round(file.size / 1024)} KB</span>
+                <div key={file.name + "-" + file.size} className={`flex items-center justify-between p-2 rounded-md text-xs ${theme === "dark" ? "bg-gray-700/50" : "bg-gray-100"}`}>
+                  <span className={`truncate pr-2 ${theme === "dark" ? "text-gray-300" : "text-gray-800"}`}>{file.name}</span>
+                  <span className={`flex-shrink-0 ml-2 ${theme === "dark" ? "text-gray-500" : "text-gray-600"}`}>{Math.round(file.size / 1024)} KB</span>
                 </div>
               ))}
             </div>
-            <button onClick={handleClearFiles} disabled={isProcessingFiles || isWebhookActive} className="mt-6 w-full bg-red-600 text-white rounded-full py-2 px-6 hover:bg-red-500 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-red-500 disabled:bg-gray-600 disabled:cursor-not-allowed">Supprimer les fichiers</button>
+            <button onClick={handleClearFiles} disabled={isProcessingFiles || isWebhookActive} className={`mt-6 w-full text-white rounded-full py-2 px-6 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed ${theme === "dark" ? "bg-red-600 hover:bg-red-500 focus:ring-offset-gray-800" : "bg-red-500 hover:bg-red-400 focus:ring-offset-gray-100"}`}>Supprimer les fichiers</button>
           </div>
         )}
 
-        <div className="border-t border-gray-700/50 mt-6"></div>
+        <div className={`border-t mt-6 ${theme === "dark" ? "border-gray-700/50" : "border-gray-300"}`}></div>
 
         {/* === GOOGLE SHEET SECTION === */}
         {isGoogleSheetIntegrationEnabled ? (
           <div className="flex flex-col">
-            <h2 className="text-xl font-bold mb-4 text-cyan-400 flex items-center">
+            <h2 className={`text-sm font-bold mb-4 flex items-center ${theme === "dark" ? "text-cyan-400" : "text-blue-600"}`}>
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
               Connecter une Google Sheet
             </h2>
@@ -426,14 +426,14 @@ const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheet
               <GoogleAuth isSignedIn={isSignedIn} user={user} onSignIn={handleSignIn} onSignOut={handleSignOut} isReady={gisReady} />
               {isSignedIn && (
                 sheetTitle ? (
-                  <div className="bg-gray-700/50 p-3 rounded-md text-sm text-gray-300 space-y-3">
+                  <div className={`p-3 rounded-md text-xs space-y-3 ${theme === "dark" ? "bg-gray-700/50 text-gray-300" : "bg-gray-100 text-gray-800"}`}>
                      <div>
-                        <p className="truncate font-semibold text-white">{sheetTitle || 'Feuille connectée'}</p>
-                        <p className="truncate text-xs text-gray-400">{sheetUrl}</p>
+                        <p className={`truncate font-semibold ${theme === "dark" ? "text-white" : "text-gray-900"}`}>{sheetTitle || "Feuille connectée"}</p>
+                        <p className={`truncate text-[10px] ${theme === "dark" ? "text-gray-400" : "text-gray-600"}`}>{sheetUrl}</p>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <button onClick={handleConnectSheet} disabled={isConnectingSheet} className="flex-1 bg-cyan-600 text-white rounded-full py-1.5 px-4 text-xs hover:bg-cyan-500 transition-all disabled:bg-gray-600">{isConnectingSheet ? 'Sync...' : 'Sync'}</button>
-                      <button onClick={handleDisconnectSheet} className="flex-1 bg-gray-600 text-white rounded-full py-1.5 px-4 text-xs hover:bg-gray-500 transition-all">Déconnecter</button>
+                      <button onClick={handleConnectSheet} disabled={isConnectingSheet} className={`flex-1 text-white rounded-full py-1.5 px-4 text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed ${theme === "dark" ? "bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-600" : "bg-blue-600 hover:bg-blue-500 disabled:bg-gray-400"}`}>{isConnectingSheet ? "Sync..." : "Sync"}</button>
+                      <button onClick={handleDisconnectSheet} className={`flex-1 text-white rounded-full py-1.5 px-4 text-xs transition-all ${theme === "dark" ? "bg-gray-600 hover:bg-gray-500" : "bg-gray-400 hover:bg-gray-300 text-gray-800"}`}>Déconnecter</button>
                     </div>
                   </div>
                 ) : (
@@ -443,32 +443,34 @@ const DataSourceInput: React.FC<DataSourceInputProps> = ({ setFileData, setSheet
                               type="url"
                               value={sheetUrl}
                               onChange={(e) => setSheetUrl(e.target.value)}
-                              placeholder='Coller l`URL de la Google Sheet...'
-                              className="w-full bg-gray-900 border border-gray-700 rounded-full py-2 px-4 text-gray-300 focus:ring-2 focus:ring-cyan-500 transition-all"
+                              placeholder="Coller l\\'URL de la Google Sheet..."
+                              className={`w-full border rounded-full py-2 px-4 text-gray-300 leading-tight focus:outline-none focus:shadow-outline focus:ring-2 focus:ring-cyan-500 transition-all ${theme === "dark" ? "bg-gray-900 border-gray-700 text-gray-300" : "bg-gray-50 border-gray-300 text-gray-800"}`}
                               disabled={isConnectingSheet}
+                              aria-label="URL de la Google Sheet"
+                              title="Coller l`URL de la Google Sheet..."
                           />
-                          <button onClick={() => setIsHelpModalOpen(true)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-cyan-400">
+                          <button onClick={() => setIsHelpModalOpen(true)} className={`absolute right-3 top-1/2 -translate-y-1/2 transition-all ${theme === "dark" ? "text-gray-500 hover:text-cyan-400" : "text-gray-400 hover:text-blue-600"}`} aria-label="Afficher l\\'aide pour Google Sheets" title="Afficher l\\'aide pour Google Sheets">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>
                           </button>
                       </div>
-                    <button onClick={handleConnectSheet} disabled={isConnectingSheet || !sheetUrl} className="w-full bg-cyan-600 text-white rounded-full py-2 px-6 hover:bg-cyan-500 transition-all disabled:bg-gray-600 disabled:cursor-not-allowed">
-                      {isConnectingSheet ? 'Connexion...' : 'Connecter la feuille'}
+                    <button onClick={handleConnectSheet} disabled={isConnectingSheet || !sheetUrl} className={`w-full text-white rounded-full py-2 px-6 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${theme === "dark" ? "bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-600" : "bg-blue-600 hover:bg-blue-500 disabled:bg-gray-400"}`}>
+                      {isConnectingSheet ? "Connexion..." : "Connecter la feuille"}
                     </button>
                   </div>
                 )
               )}
-              {sheetError && <div className="mt-2 text-red-400 text-sm bg-red-900/50 p-3 rounded-md"><p className="font-bold">Erreur de Connexion</p><p>{sheetError}</p></div>}
+              {sheetError && <div className="mt-2 text-red-400 text-xs bg-red-900/50 p-3 rounded-md"><p className="font-bold">Erreur de Connexion</p><p>{sheetError}</p></div>}
             </div>
           </div>
         ) : (
             <div className="flex flex-col">
-                <h2 className="text-xl font-bold mb-4 text-gray-500 flex items-center">
+                <h2 className={`text-sm font-bold mb-4 flex items-center ${theme === "dark" ? "text-gray-500" : "text-gray-600"}`}>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
                     Connecter une Google Sheet
                 </h2>
-                <div className="bg-gray-900/50 p-4 rounded-lg text-sm text-gray-400 border border-gray-700">
-                    <p className="font-semibold text-gray-300">Fonctionnalité indisponible</p>
-                    <p className="mt-1">L'intégration avec Google Sheets n'est pas configurée pour cet environnement. Les clés API requises sont manquantes.</p>
+                <div className={`p-4 rounded-lg text-xs border ${theme === "dark" ? "bg-gray-900/50 text-gray-400 border-gray-700" : "bg-gray-100 text-gray-600 border-gray-300"}`}>
+                    <p className={`font-semibold ${theme === "dark" ? "text-gray-300" : "text-gray-800"}`}>Fonctionnalité indisponible</p>
+                    <p className={`mt-1 ${theme === "dark" ? "text-gray-400" : "text-gray-600"}`}>L\\'intégration avec Google Sheets n\\'est pas configurée pour cet environnement. Les clés API requises sont manquantes.</p>
                 </div>
             </div>
         )}
