@@ -101,7 +101,7 @@ const MainChat: React.FC = () => {
   };
 
   useEffect(() => {
-    if (process.env.API_KEY) {
+    if (import.meta.env.VITE_API_KEY) {
       setIsApiReady(true);
       try {
         const savedHistory = localStorage.getItem(CHAT_HISTORY_KEY);
