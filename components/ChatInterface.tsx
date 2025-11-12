@@ -70,34 +70,102 @@ const ChatBubble: React.FC<{ message: ChatMessage; theme: "light" | "dark" }> = 
   const handleDownloadPdf = async () => {
     const element = bubbleRef.current;
     if (!element) return;
-
+  
     // Temporarily remove the download button from the capture
     const downloadButton = element.querySelector(".download-pdf-button");
     if (downloadButton) (downloadButton as HTMLElement).style.display = "none";
-
+  
+    // Store all elements with gradients and their original styles
+    const elementsWithGradients: Array<{ el: HTMLElement; originalBg: string; originalBgImage: string }> = [];
+    
     try {
-        const canvas = await html2canvas(element, {
-            backgroundColor: isUser 
-                ? (theme === "dark" ? "#0891b2" : "#3b82f6") // cyan-600 or blue-500
-                : (theme === "dark" ? "#374151" : "#e5e7eb"), // gray-700 or gray-200
-            useCORS: true,
-            scale: 2, // Higher resolution
-        });
+      // Find ALL elements with background gradients (including children)
+      const allElements = element.querySelectorAll("*");
+      allElements.forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        const computedStyle = window.getComputedStyle(htmlEl);
+        const bgImage = computedStyle.backgroundImage;
         
-        const imgData = canvas.toDataURL("image/png");
-        const pdf = new jspdf.jsPDF({
-            orientation: "portrait",
-            unit: "px",
-            format: [canvas.width, canvas.height],
-        });
+        // Check if element has a gradient
+        if (bgImage && bgImage.includes("gradient")) {
+          elementsWithGradients.push({
+            el: htmlEl,
+            originalBg: htmlEl.style.background,
+            originalBgImage: htmlEl.style.backgroundImage,
+          });
+          
+          // Replace gradient with solid color
+          htmlEl.style.backgroundImage = "none";
+          
+          // Extract a representative color from the gradient or use a fallback
+          if (htmlEl.classList.contains("from-cyan-600") || htmlEl.classList.contains("from-blue-500")) {
+            htmlEl.style.background = theme === "dark" ? "rgb(8, 145, 178)" : "rgb(59, 130, 246)";
+          } else if (htmlEl.classList.contains("from-blue-400") || htmlEl.classList.contains("from-blue-600")) {
+            htmlEl.style.background = theme === "dark" ? "rgb(96, 165, 250)" : "rgb(37, 99, 235)";
+          } else if (htmlEl.classList.contains("from-red-600") || htmlEl.classList.contains("from-red-500")) {
+            htmlEl.style.background = "rgb(220, 38, 38)";
+          } else {
+            // Default fallback based on current background color
+            htmlEl.style.background = computedStyle.backgroundColor;
+          }
+        }
+      });
+      
+      // Also handle the main bubble element
+      if (element.style.backgroundImage || window.getComputedStyle(element).backgroundImage.includes("gradient")) {
+        const originalBg = element.style.background;
+        const originalBgImage = element.style.backgroundImage;
         
-        pdf.addImage(imgData, "PNG", 0, 0, canvas.width, canvas.height);
-        pdf.save("data-analysis.pdf");
+        element.style.backgroundImage = "none";
+        element.style.background = isUser 
+          ? (theme === "dark" ? "rgb(8, 145, 178)" : "rgb(59, 130, 246)")
+          : (theme === "dark" ? "rgb(55, 65, 81)" : "rgb(229, 231, 235)");
+        
+        elementsWithGradients.push({
+          el: element,
+          originalBg,
+          originalBgImage,
+        });
+      }
+      
+      // Small delay to ensure styles are applied
+      await new Promise(resolve => setTimeout(resolve, 50));
+      
+      const canvas = await html2canvas(element, {
+        backgroundColor: null,
+        useCORS: true,
+        scale: 2,
+        logging: false,
+        onclone: (clonedDoc) => {
+          // Additional safety: remove any remaining gradients in the cloned document
+          const clonedGradients = clonedDoc.querySelectorAll("[style*='gradient']");
+          clonedGradients.forEach((el) => {
+            const htmlEl = el as HTMLElement;
+            htmlEl.style.backgroundImage = "none";
+          });
+        },
+      });
+      
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jspdf.jsPDF({
+        orientation: "portrait",
+        unit: "px",
+        format: [canvas.width, canvas.height],
+      });
+      
+      pdf.addImage(imgData, "PNG", 0, 0, canvas.width, canvas.height);
+      pdf.save("data-analysis.pdf");
     } catch (error) {
-        // Error generating PDF - silently ignore
+      console.error("Error generating PDF:", error);
     } finally {
-        // Restore the download button
-        if (downloadButton) (downloadButton as HTMLElement).style.display = "block";
+      // Restore all original styles
+      elementsWithGradients.forEach(({ el, originalBg, originalBgImage }) => {
+        el.style.background = originalBg;
+        el.style.backgroundImage = originalBgImage;
+      });
+      
+      // Restore the download button
+      if (downloadButton) (downloadButton as HTMLElement).style.display = "block";
     }
   };
 
