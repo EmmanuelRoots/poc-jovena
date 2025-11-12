@@ -13,7 +13,7 @@ interface WebhookPayload {
 const sendRequest = async (payload: WebhookPayload, userId: string) => {
   
   try {
-    const res = await fetch('https://n8n.arkeup.com/webhook/d2e539b6-25b6-4606-a6c2-10a47691179d', {
+    const res = await fetch('https://n8n.arkeup.com/webhook/6d388dd5-5ef0-4574-b13d-0969fa382e04', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
