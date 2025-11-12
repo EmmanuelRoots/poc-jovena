@@ -16,6 +16,7 @@ import { sendMessage, reformatWithGemini } from './services/geminiService';
 import appConfig from './config/app.config';
 import messagesConfig from './config/messages.config';
 import { usePageTitle } from './hooks/usePageTitle';
+import n8n from './services/n8n';
 
 // New interface for a conversation
 interface Conversation {
@@ -355,37 +356,18 @@ const MainChat: React.FC = () => {
       // If webhook is configured in .env, it's automatically active; otherwise check isWebhookActive
       const shouldUseWebhook = configWebhookUrl ? !!configWebhookUrl : (isWebhookActive && effectiveWebhookUrl);
 
-      if (shouldUseWebhook) {
+     // if (shouldUseWebhook) {
         try {
-          // Prepare headers with optional custom authentication header
-          const webhookHeaders: Record<string, string> = {
-            'Content-Type': 'application/json',
-          };
+          // Send message to n8n service
+          const n8nResponse = await n8n.sendRequest({
+            message,
+            dataContext,
+            history: updatedMessages
+          }, activeChatId || 'default-user');
 
-          // Add custom header if configured (e.g., X-API-Config for secured webhooks)
-          // Priority: .env config > settings config
-          const customHeaderName = import.meta.env.VITE_WEBHOOK_HEADER_NAME || webhookHeaderName;
-          const customHeaderValue = import.meta.env.VITE_WEBHOOK_HEADER_VALUE || webhookHeaderValue;
-          if (customHeaderName && customHeaderValue) {
-            webhookHeaders[customHeaderName] = customHeaderValue;
-          }
-
-          // Send message to webhook
-          const webhookResponse = await fetch(effectiveWebhookUrl, {
-            method: 'POST',
-            headers: webhookHeaders,
-            body: JSON.stringify({
-              message,
-              dataContext,
-              history: updatedMessages,
-            }),
-            signal: controller.signal, // Add abort signal
-          });
-
-          if (!webhookResponse.ok) {
-            // Webhook returned error status
-            // Return polite error message instead of throwing
-            const errorMsg = messagesConfig.webhookErrors.serviceUnavailable;
+          if (!n8nResponse || n8nResponse.trim() === '') {
+            // n8n returned empty response
+            const errorMsg = messagesConfig.webhookErrors.emptyResponse;
             responseContent = `
               <div class="${theme === "dark" ? "bg-blue-900/30 text-blue-200" : "bg-blue-50 text-blue-800"} p-6 rounded-lg border ${theme === "dark" ? "border-blue-700/50" : "border-blue-200"}">
                 <p class="font-semibold text-sm mb-2">${errorMsg.icon} ${errorMsg.title}</p>
@@ -394,115 +376,8 @@ const MainChat: React.FC = () => {
               </div>
             `;
           } else {
-            let webhookData;
-            try {
-              // Get response text first to check if it's empty
-              const responseText = await webhookResponse.text();
-
-              // Check if response is empty
-              if (!responseText || responseText.trim() === '') {
-                // Webhook returned empty response
-                const errorMsg = messagesConfig.webhookErrors.emptyResponse;
-                responseContent = `
-                  <div class="${theme === "dark" ? "bg-blue-900/30 text-blue-200" : "bg-blue-50 text-blue-800"} p-6 rounded-lg border ${theme === "dark" ? "border-blue-700/50" : "border-blue-200"}">
-                    <p class="font-semibold text-sm mb-2">${errorMsg.icon} ${errorMsg.title}</p>
-                    <p class="mb-2 text-sm">${errorMsg.message}</p>
-                    <p class="text-xs ${theme === "dark" ? "text-blue-300" : "text-blue-600"}">${errorMsg.footer}</p>
-                  </div>
-                `;
-              } else {
-                // Try to parse as JSON
-                try {
-                  webhookData = JSON.parse(responseText);
-                } catch (jsonError) {
-                  // Failed to parse JSON response
-                  // Return polite error message for invalid JSON
-                  const errorMsg = messagesConfig.webhookErrors.invalidResponse;
-                  responseContent = `
-                    <div class="${theme === "dark" ? "bg-blue-900/30 text-blue-200" : "bg-blue-50 text-blue-800"} p-6 rounded-lg border ${theme === "dark" ? "border-blue-700/50" : "border-blue-200"}">
-                      <p class="font-semibold text-sm mb-2">${errorMsg.icon} ${errorMsg.title}</p>
-                      <p class="mb-2 text-sm">${errorMsg.message}</p>
-                      <p class="text-xs ${theme === "dark" ? "text-blue-300" : "text-blue-600"}">${errorMsg.footer}</p>
-                    </div>
-                  `;
-                }
-              }
-            } catch (textError) {
-              // Error reading response text
-              const errorMsg = messagesConfig.webhookErrors.invalidResponse;
-              responseContent = `
-                <div class="${theme === "dark" ? "bg-blue-900/30 text-blue-200" : "bg-blue-50 text-blue-800"} p-6 rounded-lg border ${theme === "dark" ? "border-blue-700/50" : "border-blue-200"}">
-                  <p class="font-semibold text-sm mb-2">${errorMsg.icon} ${errorMsg.title}</p>
-                  <p class="mb-2 text-sm">${errorMsg.message}</p>
-                  <p class="text-xs ${theme === "dark" ? "text-blue-300" : "text-blue-600"}">${errorMsg.footer}</p>
-                </div>
-              `;
-            }
-
-            // If we have valid webhook data and no error message yet
-            if (!responseContent && webhookData) {
-              // Webhook data received - try to extract response
-
-              // Try different possible response formats from n8n
-              let rawWebhookResponse = '';
-
-              // Format 1: { response: "text" }
-              if (webhookData?.response) {
-                rawWebhookResponse = webhookData.response;
-              }
-              // Format 2: { message: "text" }
-              else if (webhookData?.message) {
-                rawWebhookResponse = webhookData.message;
-              }
-              // Format 3: { output: "text" }
-              else if (webhookData?.output) {
-                rawWebhookResponse = webhookData.output;
-              }
-              // Format 4: { data: "text" } or { data: { response: "text" } }
-              else if (webhookData?.data) {
-                if (typeof webhookData.data === 'string') {
-                  rawWebhookResponse = webhookData.data;
-                } else if (webhookData.data?.response) {
-                  rawWebhookResponse = webhookData.data.response;
-                }
-              }
-              // Format 5: Direct string (if webhook returns plain text wrapped in JSON)
-              else if (typeof webhookData === 'string') {
-                rawWebhookResponse = webhookData;
-              }
-              // Format 6: If webhookData is an object, try to stringify it
-              else if (typeof webhookData === 'object') {
-                // Check if it has any text-like property
-                const textProps = ['text', 'content', 'result', 'answer', 'reply'];
-                for (const prop of textProps) {
-                  if (webhookData[prop]) {
-                    rawWebhookResponse = webhookData[prop];
-                    break;
-                  }
-                }
-
-                // If still empty, webhook data structure is not recognized
-                if (!rawWebhookResponse) {
-                  // Webhook data structure not recognized
-                }
-              }
-
-              if (!rawWebhookResponse || rawWebhookResponse.trim() === '') {
-                // Webhook returned empty or unrecognized response format
-                // Return polite error message for empty response
-                const errorMsg = messagesConfig.webhookErrors.emptyResponse;
-                responseContent = `
-                  <div class="${theme === "dark" ? "bg-blue-900/30 text-blue-200" : "bg-blue-50 text-blue-800"} p-6 rounded-lg border ${theme === "dark" ? "border-blue-700/50" : "border-blue-200"}">
-                    <p class="font-semibold text-sm mb-2">${errorMsg.icon} ${errorMsg.title}</p>
-                    <p class="mb-2 text-sm">${errorMsg.message}</p>
-                    <p class="text-xs ${theme === "dark" ? "text-blue-300" : "text-blue-600"}">${errorMsg.footer}</p>
-                  </div>
-                `;
-              } else {
-                // Reformat webhook response using Gemini
-                responseContent = await reformatWithGemini(rawWebhookResponse, theme);
-              }
-            }
+            // Reformat n8n response using Gemini
+            responseContent+= n8nResponse
           }
         } catch (webhookError) {
           // Check if request was aborted
@@ -522,10 +397,10 @@ const MainChat: React.FC = () => {
             </div>
           `;
         }
-      } else {
-        // Send message to Gemini service
-        responseContent = await sendMessage(message, dataContext, updatedMessages, theme);
-      }
+      // } else {
+      //   // Send message to Gemini service
+      //   responseContent = await sendMessage(message, dataContext, updatedMessages, theme);
+      // }
       
       // No need to clean response if it's already formatted HTML
       updateActiveConversation(conv => ({
