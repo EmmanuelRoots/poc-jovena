@@ -32,7 +32,7 @@ const sendRequest = async (payload: WebhookPayload, userId: string) => {
     const dataRes = await res.json() as { output: string};
     console.log({dataRes});
     
-    return JSON.stringify(dataRes.output);
+    return dataRes.output
   } catch (error) {
     console.error('n8n service error:', error);
     throw error;

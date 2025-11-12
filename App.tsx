@@ -362,7 +362,7 @@ const MainChat: React.FC = () => {
           const n8nResponse = await n8n.sendRequest({
             message,
             dataContext,
-            history: updatedMessages
+            history: []
           }, activeChatId || 'default-user');
 
           if (!n8nResponse || n8nResponse.trim() === '') {
@@ -377,7 +377,7 @@ const MainChat: React.FC = () => {
             `;
           } else {
             // Reformat n8n response using Gemini
-            responseContent+= n8nResponse
+            responseContent = n8nResponse
           }
         } catch (webhookError) {
           // Check if request was aborted
